@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スケジュール共有</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --color-a: #3b82f6;
+      --color-a-light: #dbeafe;
+      --color-b: #ec4899;
+      --color-b-light: #fce7f3;
+      --color-both: #8b5cf6;
+      --color-both-light: #ede9fe;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #94a3b8;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .week-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .week-nav button {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background .15s;
+    }
+    .week-nav button:hover { background: var(--bg); }
+
+    #weekLabel {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .today-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+    .today-btn:hover { background: var(--bg); }
+
+    /* Person names */
+    .persons {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .person-input {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .person-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .person-dot.a { background: var(--color-a); }
+    .person-dot.b { background: var(--color-b); }
+    .person-input input {
+      width: 80px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .person-input input:focus { outline: none; border-color: #93c5fd; }
+
+    /* Share */
+    .share-btn {
+      padding: 6px 14px;
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+    .share-btn:hover { background: #2563eb; }
+    .share-btn.copied { background: #10b981; }
+
+    /* ── Legend ── */
+    .legend {
+      display: flex;
+      gap: 12px;
+      padding: 8px 20px;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .legend-chip {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+    }
+
+    /* ── Main table wrapper ── */
+    .table-wrapper {
+      overflow-x: auto;
+      padding: 20px;
+    }
+
+    /* ── Schedule table ── */
+    .schedule-table {
+      border-collapse: collapse;
+      min-width: 900px;
+      width: 100%;
+      background: var(--surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    /* Day header row */
+    .day-header {
+      background: var(--bg);
+      padding: 10px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .day-header .dow { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+    .day-header.today-col { background: #eff6ff; }
+    .day-header.today-col .date-num { color: #2563eb; }
+
+    /* Time column */
+    .time-col {
+      width: 52px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 4px;
+      white-space: nowrap;
+      font-weight: 500;
+      background: var(--bg);
+    }
+
+    /* Person sub-header */
+    .person-subhead {
+      font-size: 10px;
+      padding: 4px 2px;
+      font-weight: 600;
+      background: var(--bg);
+    }
+    .person-subhead.a { color: var(--color-a); }
+    .person-subhead.b { color: var(--color-b); }
+
+    /* Slot cell */
+    .slot-cell {
+      padding: 3px;
+      cursor: pointer;
+      transition: background .1s;
+      width: 48px;
+    }
+    .slot-cell:hover { background: #f1f5f9; }
+    .slot-cell.checked-a { background: var(--color-a-light); }
+    .slot-cell.checked-b { background: var(--color-b-light); }
+
+    .slot-checkbox {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transition: all .12s;
+      background: #fff;
+      user-select: none;
+    }
+    .slot-cell.checked-a .slot-checkbox { background: var(--color-a); border-color: var(--color-a); color: #fff; }
+    .slot-cell.checked-b .slot-checkbox { background: var(--color-b); border-color: var(--color-b); color: #fff; }
+
+    /* Memo row */
+    .memo-label-cell {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 4px;
+      background: var(--bg);
+      font-weight: 600;
+    }
+    .memo-cell {
+      padding: 4px;
+      vertical-align: top;
+    }
+    .memo-cell textarea {
+      width: 100%;
+      min-height: 52px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 11px;
+      font-family: inherit;
+      resize: vertical;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .memo-cell textarea:focus { outline: none; border-color: #93c5fd; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 999;
+      transition: transform .3s ease;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── Blackout ── */
+    #blackoutBtn {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-size: 22px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .15s, background .15s;
+    }
+    #blackoutBtn:hover { transform: scale(1.06); }
+    #blackoutBtn.active { background: #f1f5f9; color: #1e293b; }
+
+    #blackoutOverlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 9997;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease;
+    }
+    #blackoutOverlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      header { padding: 10px 12px; gap: 10px; }
+      .table-wrapper { padding: 12px 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📅 スケジュール共有</h1>
+
+  <div class="week-nav">
+    <button id="prevWeek">‹</button>
+    <span id="weekLabel"></span>
+    <button id="nextWeek">›</button>
+    <button class="today-btn" id="todayBtn">今週</button>
+  </div>
+
+  <div class="persons">
+    <div class="person-input">
+      <span class="person-dot a"></span>
+      <input type="text" id="nameA" value="エヌイーケーオー" maxlength="10" placeholder="名前A">
+    </div>
+    <div class="person-input">
+      <span class="person-dot b"></span>
+      <input type="text" id="nameB" value="原工業" maxlength="10" placeholder="名前B">
+    </div>
+  </div>
+
+  <button class="share-btn" id="shareBtn">🔗 URLをコピー</button>
+</header>
+
+<div class="legend">
+  <span class="legend-item"><span class="legend-chip" style="background:var(--color-a-light);border-color:var(--color-a)"></span> <span id="legendA">エヌイーケーオー</span></span>
+  <span class="legend-item"><span class="legend-chip" style="background:var(--color-b-light);border-color:var(--color-b)"></span> <span id="legendB">原工業</span></span>
+  <span style="margin-left:8px;color:#64748b">✔ クリックでON/OFF　|　メモ欄は自由にご利用ください</span>
+</div>
+
+<div class="table-wrapper">
+  <table class="schedule-table" id="scheduleTable">
+    <!-- JS で生成 -->
+  </table>
+</div>
+
+<div id="blackoutOverlay"></div>
+<button id="blackoutBtn" title="画面を暗くする">🎰</button>
+
+<div id="toast"></div>
+
+<script>
+// ── 定数 ──────────────────────────────────────────────
+const HOURS = Array.from({length: 14}, (_, i) => i + 10); // 10〜23
+const DAYS_JP = ['日','月','火','水','木','金','土'];
+const STORAGE_KEY = 'schedule_share_v1';
+
+// ── 状態 ─────────────────────────────────────────────
+let currentMonday = getMondayOf(new Date());
+let data = {
+  nameA: 'エヌイーケーオー',
+  nameB: '原工業',
+  schedule: {}  // key: "YYYY-MM-DD", value: { slots: {"10":{a,b}, ...}, memo: "" }
+};
+
+// ── ユーティリティ ────────────────────────────────────
+function getMondayOf(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = (day === 0) ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function dateKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function formatDate(date) {
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return `${m}/${d}`;
+}
+
+function getWeekDates(monday) {
+  return Array.from({length: 7}, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+}
+
+function ensureDay(key) {
+  if (!data.schedule[key]) {
+    data.schedule[key] = {
+      slots: Object.fromEntries(HOURS.map(h => [String(h), {a: false, b: false}])),
+      memo: ''
+    };
+  }
+}
+
+// ── データ保存・読み込み ───────────────────────────────
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function load() {
+  try {
+    // URLハッシュ優先
+    if (location.hash.length > 1) {
+      const decoded = JSON.parse(atob(location.hash.slice(1)));
+      data = decoded;
+      // 名前を反映
+      document.getElementById('nameA').value = data.nameA || 'エヌイーケーオー';
+      document.getElementById('nameB').value = data.nameB || '原工業';
+      updateLegend();
+      return;
+    }
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      data = JSON.parse(stored);
+      document.getElementById('nameA').value = data.nameA || 'エヌイーケーオー';
+      document.getElementById('nameB').value = data.nameB || '原工業';
+      updateLegend();
+    }
+  } catch(e) {
+    console.warn('load error', e);
+  }
+}
+
+function updateLegend() {
+  document.getElementById('legendA').textContent = data.nameA || 'エヌイーケーオー';
+  document.getElementById('legendB').textContent = data.nameB || '原工業';
+}
+
+// ── テーブル描画 ──────────────────────────────────────
+function render() {
+  const table = document.getElementById('scheduleTable');
+  const dates = getWeekDates(currentMonday);
+  const todayKey = dateKey(new Date());
+
+  // 週ラベル更新
+  const start = dates[0], end = dates[6];
+  document.getElementById('weekLabel').textContent =
+    `${start.getFullYear()}年 ${formatDate(start)} 〜 ${formatDate(end)}`;
+
+  let html = '<thead>';
+
+  // ── 日付ヘッダー行
+  html += '<tr>';
+  html += '<th class="time-col" rowspan="2">時刻</th>';
+  dates.forEach(d => {
+    const key = dateKey(d);
+    const isToday = key === todayKey;
+    const dow = DAYS_JP[d.getDay()];
+    const dowColor = d.getDay() === 0 ? 'color:#ef4444' : d.getDay() === 6 ? 'color:#3b82f6' : '';
+    html += `<th colspan="2" class="day-header${isToday ? ' today-col' : ''}">
+      <div class="date-num">${formatDate(d)}</div>
+      <div class="dow" style="${dowColor}">${dow}</div>
+    </th>`;
+  });
+  html += '</tr>';
+
+  // ── A/Bサブヘッダー行
+  html += '<tr>';
+  dates.forEach(() => {
+    html += `<th class="person-subhead a" data-person="a">${data.nameA || 'A'}</th>`;
+    html += `<th class="person-subhead b" data-person="b">${data.nameB || 'B'}</th>`;
+  });
+  html += '</tr>';
+  html += '</thead><tbody>';
+
+  // ── 時間行
+  HOURS.forEach(h => {
+    html += '<tr>';
+    html += `<td class="time-col">${String(h).padStart(2,'0')}:00</td>`;
+    dates.forEach(d => {
+      const key = dateKey(d);
+      ensureDay(key);
+      const slot = data.schedule[key].slots[String(h)];
+      const ca = slot.a ? ' checked-a' : '';
+      const cb = slot.b ? ' checked-b' : '';
+      html += `<td class="slot-cell${ca}" data-date="${key}" data-hour="${h}" data-person="a">
+        <div class="slot-checkbox">${slot.a ? '✓' : ''}</div>
+      </td>`;
+      html += `<td class="slot-cell${cb}" data-date="${key}" data-hour="${h}" data-person="b">
+        <div class="slot-checkbox">${slot.b ? '✓' : ''}</div>
+      </td>`;
+    });
+    html += '</tr>';
+  });
+
+  // ── メモ行
+  html += '<tr>';
+  html += '<td class="memo-label-cell">メモ</td>';
+  dates.forEach(d => {
+    const key = dateKey(d);
+    ensureDay(key);
+    const memo = data.schedule[key].memo || '';
+    const escaped = memo.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    html += `<td colspan="2" class="memo-cell">
+      <textarea data-date="${key}" placeholder="メモ…">${escaped}</textarea>
+    </td>`;
+  });
+  html += '</tr>';
+
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  // サブヘッダー名を動的に更新
+  table.querySelectorAll('.person-subhead.a').forEach(el => el.textContent = data.nameA || 'A');
+  table.querySelectorAll('.person-subhead.b').forEach(el => el.textContent = data.nameB || 'B');
+
+  attachEvents();
+}
+
+// ── イベント設定 ──────────────────────────────────────
+function attachEvents() {
+  // スロットクリック
+  document.querySelectorAll('.slot-cell').forEach(cell => {
+    cell.addEventListener('click', () => {
+      const {date, hour, person} = cell.dataset;
+      ensureDay(date);
+      const slot = data.schedule[date].slots[hour];
+      slot[person] = !slot[person];
+      save();
+      // セルだけ更新（再描画なし）
+      const checked = slot[person];
+      if (person === 'a') {
+        cell.className = `slot-cell${checked ? ' checked-a' : ''}`;
+      } else {
+        cell.className = `slot-cell${checked ? ' checked-b' : ''}`;
+      }
+      cell.querySelector('.slot-checkbox').textContent = checked ? '✓' : '';
+    });
+  });
+
+  // メモ入力
+  document.querySelectorAll('.memo-cell textarea').forEach(ta => {
+    ta.addEventListener('input', () => {
+      const key = ta.dataset.date;
+      ensureDay(key);
+      data.schedule[key].memo = ta.value;
+      save();
+    });
+  });
+}
+
+// ── 週ナビ ────────────────────────────────────────────
+document.getElementById('prevWeek').addEventListener('click', () => {
+  currentMonday.setDate(currentMonday.getDate() - 7);
+  render();
+});
+document.getElementById('nextWeek').addEventListener('click', () => {
+  currentMonday.setDate(currentMonday.getDate() + 7);
+  render();
+});
+document.getElementById('todayBtn').addEventListener('click', () => {
+  currentMonday = getMondayOf(new Date());
+  render();
+});
+
+// ── 名前変更 ──────────────────────────────────────────
+document.getElementById('nameA').addEventListener('input', e => {
+  data.nameA = e.target.value;
+  updateLegend();
+  document.querySelectorAll('.person-subhead.a').forEach(el => el.textContent = data.nameA || 'A');
+  save();
+});
+document.getElementById('nameB').addEventListener('input', e => {
+  data.nameB = e.target.value;
+  updateLegend();
+  document.querySelectorAll('.person-subhead.b').forEach(el => el.textContent = data.nameB || 'B');
+  save();
+});
+
+// ── URLシェア ─────────────────────────────────────────
+document.getElementById('shareBtn').addEventListener('click', () => {
+  try {
+    const encoded = btoa(JSON.stringify(data));
+    const url = `${location.origin}${location.pathname}#${encoded}`;
+    navigator.clipboard.writeText(url).then(() => {
+      showToast('URLをコピーしました！相手に送ってください');
+      const btn = document.getElementById('shareBtn');
+      btn.textContent = '✅ コピー完了';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = '🔗 URLをコピー';
+        btn.classList.remove('copied');
+      }, 2500);
+    });
+  } catch(e) {
+    showToast('コピーに失敗しました。URLバーからコピーしてください。');
+  }
+});
+
+// ── トースト ──────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── 暗転トグル ────────────────────────────────────────
+const blackoutBtn = document.getElementById('blackoutBtn');
+const blackoutOverlay = document.getElementById('blackoutOverlay');
+blackoutBtn.addEventListener('click', () => {
+  const active = blackoutOverlay.classList.toggle('active');
+  blackoutBtn.classList.toggle('active', active);
+  blackoutBtn.textContent = active ? '💰' : '🎰';
+});
+
+// ── 初期化 ────────────────────────────────────────────
+load();
+render();
+</script>
+</body>
+</html>
